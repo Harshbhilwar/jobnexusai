@@ -23,7 +23,6 @@ import useFetch from "@/hooks/use-fetch";
 import { useUser } from "@clerk/nextjs";
 import { entriesToMarkdown } from "@/app/lib/helper";
 import { resumeSchema } from "@/app/lib/schema";
-import html2pdf from "html2pdf.js/dist/html2pdf.min.js";
 
 export default function ResumeBuilder({ initialContent }) {
   const [activeTab, setActiveTab] = useState("edit");
@@ -36,6 +35,7 @@ export default function ResumeBuilder({ initialContent }) {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(resumeSchema),
@@ -112,6 +112,8 @@ export default function ResumeBuilder({ initialContent }) {
 
   const [isGenerating, setIsGenerating] = useState(false);
 
+  const [aiLoading, setAiLoading] = useState(false);
+
   const generatePDF = async () => {
     setIsGenerating(true);
     try {
@@ -124,6 +126,8 @@ export default function ResumeBuilder({ initialContent }) {
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       };
 
+      const html2pdf = (await import("html2pdf.js")).default;
+
       await html2pdf().set(opt).from(element).save();
     } catch (error) {
       console.error("PDF generation error:", error);
@@ -131,6 +135,44 @@ export default function ResumeBuilder({ initialContent }) {
       setIsGenerating(false);
     }
   };
+
+  const generateAIResume = async () => {
+  try {
+    setAiLoading(true);
+
+    const res = await fetch("/api/ai", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ role: "Full Stack Developer" }),
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      // 🔥 SIMPLE PARSING (basic but works)
+      const aiData = data.data;
+
+      setValue("summary", aiData.summary || "");
+      setValue("skills", aiData.skills || "");
+
+      // Force re-render
+      setTimeout(() => {
+        setPreviewContent(getCombinedContent());
+      }, 100);
+
+      toast.success("AI Resume Generated!");
+    } else {
+      toast.error("AI failed: " + data.error);
+    }
+  } catch (error) {
+    console.error(error);
+    toast.error("Something went wrong");
+  } finally {
+    setAiLoading(false);
+  }
+};
 
   const onSubmit = async (data) => {
     try {
@@ -181,6 +223,16 @@ export default function ResumeBuilder({ initialContent }) {
                 <Download className="h-4 w-4" />
                 Download PDF
               </>
+            )}
+          </Button>
+          <Button onClick={generateAIResume} disabled={aiLoading}>
+            {aiLoading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+                Generating...
+            </>
+            ) : (
+               "Generate with AI"
             )}
           </Button>
         </div>
