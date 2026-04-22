@@ -14,7 +14,6 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { generateQuiz, saveQuizResult } from "@/actions/interview";
 import QuizResult from "./quiz-result";
-import useFetch from "@/hooks/use-fetch";
 import { BarLoader } from "react-spinners";
 
 export default function Quiz() {
@@ -22,18 +21,10 @@ export default function Quiz() {
   const [answers, setAnswers] = useState([]);
   const [showExplanation, setShowExplanation] = useState(false);
 
-  const {
-    loading: generatingQuiz,
-    fn: generateQuizFn,
-    data: quizData,
-  } = useFetch(generateQuiz);
-
-  const {
-    loading: savingResult,
-    fn: saveQuizResultFn,
-    data: resultData,
-    setData: setResultData,
-  } = useFetch(saveQuizResult);
+const [quizData, setQuizData] = useState(null);
+const [resultData, setResultData] = useState(null);
+const [generatingQuiz, setGeneratingQuiz] = useState(false);
+const [savingResult, setSavingResult] = useState(false);
 
   useEffect(() => {
     if (quizData) {
@@ -66,21 +57,46 @@ export default function Quiz() {
     return (correct / quizData.length) * 100;
   };
 
-  const finishQuiz = async () => {
-    const score = calculateScore();
-    try {
-      await saveQuizResultFn(quizData, answers, score);
-      toast.success("Quiz completed!");
-    } catch (error) {
-      toast.error(error.message || "Failed to save quiz results");
-    }
-  };
+  const startQuiz = async () => {
+  try {
+    setGeneratingQuiz(true);
+
+    const data = await generateQuiz(); 
+
+    setQuizData(data);
+  } catch (err) {
+    toast.error("Failed to generate quiz");
+  } finally {
+    setGeneratingQuiz(false);
+  }
+};
+
+const finishQuiz = async () => {
+  const score = calculateScore();
+
+  try {
+    setSavingResult(true);
+
+    const result = await saveQuizResult(
+      quizData,
+      answers,
+      score
+    );
+
+    setResultData(result);
+    toast.success("Quiz completed!");
+  } catch (error) {
+    toast.error("Failed to save quiz results");
+  } finally {
+    setSavingResult(false);
+  }
+};
 
   const startNewQuiz = () => {
     setCurrentQuestion(0);
     setAnswers([]);
     setShowExplanation(false);
-    generateQuizFn();
+    startQuiz();
     setResultData(null);
   };
 
@@ -110,7 +126,7 @@ export default function Quiz() {
           </p>
         </CardContent>
         <CardFooter>
-          <Button onClick={generateQuizFn} className="w-full">
+          <Button onClick={startQuiz} className="w-full">
             Start Quiz
           </Button>
         </CardFooter>

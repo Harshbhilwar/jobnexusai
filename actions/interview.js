@@ -50,10 +50,14 @@ export async function generateQuiz() {
     const cleanedText = text.replace(/```(?:json)?\n?/g, "").trim();
     const quiz = JSON.parse(cleanedText);
 
-    return quiz.questions;
+    return JSON.parse(JSON.stringify(quiz.questions));
   } catch (error) {
     console.error("Error generating quiz:", error);
-    throw new Error("Failed to generate quiz questions");
+    if (error.status === 503) {
+      throw new Error("AI is busy right now. Please try again in a few seconds.");
+    }
+
+     throw new Error("Failed to generate quiz questions");
   }
 }
 
@@ -121,7 +125,7 @@ export async function saveQuizResult(questions, answers, score) {
       },
     });
 
-    return assessment;
+    return JSON.parse(JSON.stringify(assessment));
   } catch (error) {
     console.error("Error saving quiz result:", error);
     throw new Error("Failed to save quiz result");
@@ -148,7 +152,7 @@ export async function getAssessments() {
       },
     });
 
-    return assessments;
+    return JSON.parse(JSON.stringify(assessments));
   } catch (error) {
     console.error("Error fetching assessments:", error);
     throw new Error("Failed to fetch assessments");
